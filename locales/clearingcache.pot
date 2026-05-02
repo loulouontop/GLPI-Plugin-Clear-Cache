@@ -1,0 +1,44 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: clearingcache\n"
+"POT-Creation-Date: 2026-04-29 00:00+0000\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "Clear GLPI cache"
+msgstr ""
+
+msgid "Cache root"
+msgstr ""
+
+msgid "Choose which cache areas to clear."
+msgstr ""
+
+msgid "Select all"
+msgstr ""
+
+msgid "Application"
+msgstr ""
+
+msgid "Core"
+msgstr ""
+
+msgid "Templates"
+msgstr ""
+
+msgid "Translations"
+msgstr ""
+
+msgid "Clear selected caches"
+msgstr ""
+
+msgid "Select at least one cache area to clear."
+msgstr ""
+
+msgid "The selected caches were cleared successfully."
+msgstr ""
+
+msgid "Cache clear finished with errors. Check file permissions on the GLPI files directory and the php-errors log."
+msgstr ""
+

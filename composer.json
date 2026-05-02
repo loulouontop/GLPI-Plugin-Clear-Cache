@@ -1,0 +1,14 @@
+{
+    "name": "glpi-plugin/clearingcache",
+    "description": "GLPI plugin: clear application cache from the web UI",
+    "license": "GPL-3.0-or-later",
+    "type": "project",
+    "require": {
+        "php": ">=8.2"
+    },
+    "autoload": {
+        "psr-4": {
+            "GlpiPlugin\\Clearingcache\\": "src/"
+        }
+    }
+}
