@@ -1,8 +1,26 @@
+![GLPI](https://img.shields.io/badge/GLPI-11.x-blue)
+![PHP](https://img.shields.io/badge/PHP-8.2+-purple)
+![License](https://img.shields.io/badge/License-GPL--3.0-green)
+
 # Clear Cache (GLPI plugin)
 
-Small [GLPI](https://glpi-project.org/) **11.x** plugin that lets administrators clear cache areas from the web UI (Symfony app cache, core cache, Twig template cache, and translations cache).
+A lightweight and practical plugin for [GLPI](https://glpi-project.org/) **11.x** that allows administrators and developers to clear multiple cache layers (Symfony app cache, core cache, Twig template cache, and translations cache) directly from the web interface - no CLI required.
 
-**Plugin key / folder name:** `clearingcache` (must stay as-is; it matches the `plugin_*_clearingcache` functions.)
+## Why this plugin?
+
+When customizing GLPI or developing/testing a plugin, cache can delay or hide changes:
+
+- Twig templates not updating
+- Translations not refreshing
+- Application cache causing unexpected behavior
+
+This plugin provides a **simple UI-based solution** to clear all relevant caches instantly - saving time and avoiding manual CLI commands.
+
+## Screenshot
+
+![Clear Cache UI](docs/screenshot.png)
+
+
 
 ## Requirements
 
@@ -38,7 +56,7 @@ Select one or more areas, then **Clear selected caches**:
 | Templates     | Removes compiled Twig files under the cache `templates/` directory. |
 | Translations  | Clears the translations cache pool. |
 
-The page shows the **cache root** path when available (for troubleshooting paths and permissions).
+Refresh your page changes are immediately visible.
 
 ## Troubleshooting
 
@@ -54,12 +72,20 @@ The page shows the **cache root** path when available (for troubleshooting paths
 
 Suggestions, improvements, and bug reports are welcome. Please use **Issues** or **Pull Requests** on this repository so everything stays traceable and useful to others.
 
-If you need **custom GLPI development**, help with **migration** (including GLPI 10→11), or **corrections** specific to your project, feel free to **reach out** (e.g. via a GitHub Issue or the contact options on the maintainer’s profile).
+If you need **custom GLPI/Plugins development**, help with **migration** (including GLPI 10→11), or **corrections** specific to your project, feel free to **reach out** (Via a GitHub issue,  [linkedin](https://www.linkedin.com/in/benazizalokmane/?locale=en_US) or email to lokmanebenaziza@gmail.com).
+
+## Author
+
+Developed by **Lokmane BENAZIZA**  
+GLPI Administrator & Developer
+
+Feel free to connect or collaborate.
 
 ## License
 
-GPL-3.0-or-later — see license headers in source files.
+GPL-3.0-or-later - see license headers in source files.
 
 ## Disclaimer
 
 Clearing caches can briefly affect performance or force Twig/translations to rebuild. Use on production only when you understand the impact. This plugin is not an official GLPI project; use at your own risk.
+
