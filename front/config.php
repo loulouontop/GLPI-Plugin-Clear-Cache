@@ -37,23 +37,6 @@ if (class_exists(Request::class)) {
     $post = array_merge($_POST, Request::createFromGlobals()->request->all());
 }
 
-if (!empty($post['reset_opcache'])) {
-    if (plugin_clearingcache_reset_opcache()) {
-        Session::addMessageAfterRedirect(
-            __('PHP OPcache was reset successfully.', 'clearingcache'),
-            false,
-            INFO
-        );
-    } else {
-        Session::addMessageAfterRedirect(
-            __('PHP OPcache reset failed. The extension may be missing or restricted.', 'clearingcache'),
-            false,
-            ERROR
-        );
-    }
-    Html::redirect($config_url);
-}
-
 if (isset($post['purgecache'])) {
     $want_opcache = !empty($post['cache_opcache']);
     $want_app = !empty($post['cache_app']);
@@ -71,13 +54,15 @@ if (isset($post['purgecache'])) {
     }
 
     $ok = true;
+    $opcache_cleared = false;
 
     try {
         $manager = new CacheManager();
         $cache_root = Kernel::getCacheRootDir();
 
         if ($want_opcache) {
-            $ok = plugin_clearingcache_reset_opcache() && $ok;
+            $opcache_cleared = plugin_clearingcache_reset_opcache();
+            $ok = $opcache_cleared && $ok;
         }
         if ($want_core) {
             $ok = $manager->getCoreCacheInstance()->clear() && $ok;
@@ -97,12 +82,19 @@ if (isset($post['purgecache'])) {
     }
 
     if ($ok) {
-        Session::addMessageAfterRedirect(
-            __('The selected caches were cleared successfully.', 'clearingcache'),
-            false,
-            INFO
-        );
+        $message = __('The selected caches were cleared successfully.', 'clearingcache');
+        if ($want_opcache && $opcache_cleared) {
+            $message .= ' ' . __('PHP OPcache is installed and was cleared.', 'clearingcache');
+        }
+        Session::addMessageAfterRedirect($message, false, INFO);
     } else {
+        if ($want_opcache && !$opcache_cleared) {
+            Session::addMessageAfterRedirect(
+                __('PHP OPcache could not be cleared. The extension must be enabled on the PHP server (this plugin cannot install it).', 'clearingcache'),
+                false,
+                ERROR
+            );
+        }
         Session::addMessageAfterRedirect(
             __('Cache clear finished with errors. Check file permissions on the GLPI files directory and the php-errors log.', 'clearingcache'),
             false,
@@ -131,99 +123,21 @@ $checks = [
 TemplateRenderer::getInstance()->display(
     '@clearingcache/config.html.twig',
     [
-        'config_url'   => $config_url,
-        'csrf_token'   => Session::getNewCSRFToken(),
-        'cache_root'   => $cache_root,
-        'checks'       => $checks,
-        'opcache'      => plugin_clearingcache_get_opcache_status(),
+        'config_url' => $config_url,
+        'csrf_token' => Session::getNewCSRFToken(),
+        'cache_root' => $cache_root,
+        'checks'     => $checks,
     ]
 );
 
 Html::footer();
 
 /**
- * Collect PHP OPcache status for the monitoring panel (same idea as Setup > General > Performance).
- *
- * "installed" is based on extension_loaded() only. After opcache_reset(), get_status() can briefly
- * return false — that must not be treated as "extension missing".
- *
- * @return array{
- *   ext: string,
- *   installed: bool,
- *   has_stats: bool,
- *   version: string,
- *   memory_used_label: string,
- *   memory_max_label: string,
- *   memory_rate: int,
- *   hits: int,
- *   requests: int,
- *   hit_rate: int,
- *   oom_restarts: int
- * }
- */
-function plugin_clearingcache_get_opcache_status(): array
-{
-    $ext = 'Zend OPcache';
-    $installed = extension_loaded($ext);
-    $status = [
-        'ext'               => $ext,
-        'installed'         => $installed,
-        'has_stats'         => false,
-        'version'           => $installed ? (string) phpversion($ext) : '',
-        'memory_used_label' => plugin_clearingcache_format_bytes(0),
-        'memory_max_label'  => plugin_clearingcache_format_bytes(0),
-        'memory_rate'       => 0,
-        'hits'              => 0,
-        'requests'          => 0,
-        'hit_rate'          => 0,
-        'oom_restarts'      => 0,
-    ];
-
-    if (!$installed || !function_exists('opcache_get_status')) {
-        return $status;
-    }
-
-    try {
-        $info = @opcache_get_status(false);
-    } catch (Throwable $e) {
-        $info = false;
-    }
-
-    // Extension is present; missing/empty status (e.g. right after reset) is not "not installed".
-    if (!is_array($info)) {
-        return $status;
-    }
-
-    $used = (int) ($info['memory_usage']['used_memory'] ?? 0);
-    $free = (int) ($info['memory_usage']['free_memory'] ?? 0);
-    $max = $used + $free;
-    $memory_rate = $max > 0 ? (int) round(100 * $used / $max) : 0;
-
-    $hits = (int) ($info['opcache_statistics']['hits'] ?? 0);
-    $misses = (int) ($info['opcache_statistics']['misses'] ?? 0);
-    $requests = $hits + $misses;
-    $hit_rate = isset($info['opcache_statistics']['opcache_hit_rate'])
-        ? (int) round((float) $info['opcache_statistics']['opcache_hit_rate'])
-        : ($requests > 0 ? (int) round(100 * $hits / $requests) : 0);
-
-    $status['has_stats'] = true;
-    $status['memory_used_label'] = plugin_clearingcache_format_bytes($used);
-    $status['memory_max_label'] = plugin_clearingcache_format_bytes($max);
-    $status['memory_rate'] = $memory_rate;
-    $status['hits'] = $hits;
-    $status['requests'] = $requests;
-    $status['hit_rate'] = $hit_rate;
-    $status['oom_restarts'] = (int) ($info['opcache_statistics']['oom_restarts'] ?? 0);
-
-    return $status;
-}
-
-/**
- * Reset PHP OPcache (same as native Performance "Reset").
+ * Reset PHP OPcache only. Never call opcache_get_status() — that can conflict with GLPI’s Safe wrapper on Setup > Performance.
  */
 function plugin_clearingcache_reset_opcache(): bool
 {
-    if (!function_exists('opcache_reset')) {
+    if (!extension_loaded('Zend OPcache') || !function_exists('opcache_reset')) {
         return false;
     }
 
@@ -234,31 +148,6 @@ function plugin_clearingcache_reset_opcache(): bool
 
         return false;
     }
-}
-
-/**
- * Human-readable byte size (MiB-oriented, similar to GLPI Performance).
- */
-function plugin_clearingcache_format_bytes(int $bytes): string
-{
-    if (class_exists(Toolbox::class) && method_exists(Toolbox::class, 'getSize')) {
-        return Toolbox::getSize($bytes);
-    }
-
-    if ($bytes < 1024) {
-        return $bytes . ' B';
-    }
-
-    $units = ['KiB', 'MiB', 'GiB', 'TiB'];
-    $value = (float) $bytes;
-    foreach ($units as $unit) {
-        $value /= 1024;
-        if ($value < 1024) {
-            return sprintf('%.2f %s', $value, $unit);
-        }
-    }
-
-    return sprintf('%.2f PiB', $value / 1024);
 }
 
 /**
