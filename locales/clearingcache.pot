@@ -18,7 +18,7 @@ msgstr ""
 msgid "The \"%s\" extension is installed"
 msgstr ""
 
-msgid "Installing and enabling the \"%s\" extension may improve GLPI performance"
+msgid "PHP OPcache is not available on this server."
 msgstr ""
 
 msgid "Memory usage"

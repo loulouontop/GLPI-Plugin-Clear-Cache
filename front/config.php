@@ -144,9 +144,13 @@ Html::footer();
 /**
  * Collect PHP OPcache status for the monitoring panel (same idea as Setup > General > Performance).
  *
+ * "installed" is based on extension_loaded() only. After opcache_reset(), get_status() can briefly
+ * return false — that must not be treated as "extension missing".
+ *
  * @return array{
  *   ext: string,
- *   enabled: bool,
+ *   installed: bool,
+ *   has_stats: bool,
  *   version: string,
  *   memory_used_label: string,
  *   memory_max_label: string,
@@ -160,12 +164,14 @@ Html::footer();
 function plugin_clearingcache_get_opcache_status(): array
 {
     $ext = 'Zend OPcache';
-    $empty = [
+    $installed = extension_loaded($ext);
+    $status = [
         'ext'               => $ext,
-        'enabled'           => false,
-        'version'           => '',
-        'memory_used_label' => '',
-        'memory_max_label'  => '',
+        'installed'         => $installed,
+        'has_stats'         => false,
+        'version'           => $installed ? (string) phpversion($ext) : '',
+        'memory_used_label' => plugin_clearingcache_format_bytes(0),
+        'memory_max_label'  => plugin_clearingcache_format_bytes(0),
         'memory_rate'       => 0,
         'hits'              => 0,
         'requests'          => 0,
@@ -173,11 +179,9 @@ function plugin_clearingcache_get_opcache_status(): array
         'oom_restarts'      => 0,
     ];
 
-    if (!extension_loaded($ext) || !function_exists('opcache_get_status')) {
-        return $empty;
+    if (!$installed || !function_exists('opcache_get_status')) {
+        return $status;
     }
-
-    $empty['version'] = (string) phpversion($ext);
 
     try {
         $info = @opcache_get_status(false);
@@ -185,8 +189,9 @@ function plugin_clearingcache_get_opcache_status(): array
         $info = false;
     }
 
-    if (!is_array($info) || (isset($info['opcache_enabled']) && !$info['opcache_enabled'])) {
-        return $empty;
+    // Extension is present; missing/empty status (e.g. right after reset) is not "not installed".
+    if (!is_array($info)) {
+        return $status;
     }
 
     $used = (int) ($info['memory_usage']['used_memory'] ?? 0);
@@ -201,18 +206,16 @@ function plugin_clearingcache_get_opcache_status(): array
         ? (int) round((float) $info['opcache_statistics']['opcache_hit_rate'])
         : ($requests > 0 ? (int) round(100 * $hits / $requests) : 0);
 
-    return [
-        'ext'               => $ext,
-        'enabled'           => true,
-        'version'           => $empty['version'],
-        'memory_used_label' => plugin_clearingcache_format_bytes($used),
-        'memory_max_label'  => plugin_clearingcache_format_bytes($max),
-        'memory_rate'       => $memory_rate,
-        'hits'              => $hits,
-        'requests'          => $requests,
-        'hit_rate'          => $hit_rate,
-        'oom_restarts'      => (int) ($info['opcache_statistics']['oom_restarts'] ?? 0),
-    ];
+    $status['has_stats'] = true;
+    $status['memory_used_label'] = plugin_clearingcache_format_bytes($used);
+    $status['memory_max_label'] = plugin_clearingcache_format_bytes($max);
+    $status['memory_rate'] = $memory_rate;
+    $status['hits'] = $hits;
+    $status['requests'] = $requests;
+    $status['hit_rate'] = $hit_rate;
+    $status['oom_restarts'] = (int) ($info['opcache_statistics']['oom_restarts'] ?? 0);
+
+    return $status;
 }
 
 /**
