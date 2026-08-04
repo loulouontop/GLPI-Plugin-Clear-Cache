@@ -7,10 +7,88 @@
     </p>
   {% endif %}
 
+  {# --- PHP OPcache monitoring (same idea as Setup > General > Performance) --- #}
+  <div class="card text-start mx-auto mt-3" style="max-width: 40rem;">
+    <div class="card-header d-flex align-items-center justify-content-between">
+      <strong>{{ __('PHP opcode cache', 'clearingcache') }}</strong>
+      {% if opcache.enabled %}
+        <span class="badge bg-success-lt">{{ opcache.version }}</span>
+      {% endif %}
+    </div>
+    <div class="card-body">
+      {% if opcache.enabled %}
+        <p class="mb-3">
+          <i class="ti ti-circle-check text-success"></i>
+          {{ __('The "%s" extension is installed', 'clearingcache')|format(opcache.ext) }}
+        </p>
+
+        <div class="mb-3">
+          <div class="d-flex justify-content-between small mb-1">
+            <span>{{ __('Memory usage', 'clearingcache') }}</span>
+            <span>{{ __('%1$s / %2$s', 'clearingcache')|format(opcache.memory_used_label, opcache.memory_max_label) }}</span>
+          </div>
+          <div class="progress" style="height: 0.6rem;">
+            <div
+              class="progress-bar {% if opcache.memory_rate > 5 and opcache.memory_rate < 75 %}bg-success{% else %}bg-warning{% endif %}"
+              role="progressbar"
+              style="width: {{ opcache.memory_rate }}%;"
+              aria-valuenow="{{ opcache.memory_rate }}"
+              aria-valuemin="0"
+              aria-valuemax="100"
+            ></div>
+          </div>
+          <div class="small text-muted mt-1">{{ opcache.memory_rate }}%</div>
+        </div>
+
+        <div class="mb-3">
+          <div class="d-flex justify-content-between small mb-1">
+            <span>{{ __('Hits rate', 'clearingcache') }}</span>
+            <span>{{ __('%1$s / %2$s', 'clearingcache')|format(opcache.hits, opcache.requests) }}</span>
+          </div>
+          <div class="progress" style="height: 0.6rem;">
+            <div
+              class="progress-bar {% if opcache.hit_rate > 90 %}bg-success{% else %}bg-warning{% endif %}"
+              role="progressbar"
+              style="width: {{ opcache.hit_rate }}%;"
+              aria-valuenow="{{ opcache.hit_rate }}"
+              aria-valuemin="0"
+              aria-valuemax="100"
+            ></div>
+          </div>
+          <div class="small text-muted mt-1">{{ opcache.hit_rate }}%</div>
+        </div>
+
+        <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
+          <div>
+            <span class="small">{{ __('Out of memory restart', 'clearingcache') }}</span>:
+            <strong>{{ opcache.oom_restarts }}</strong>
+            {% if opcache.oom_restarts < 2 %}
+              <i class="ti ti-circle-check text-success ms-1" title="{{ __('Restart rate looks fine', 'clearingcache') }}"></i>
+            {% else %}
+              <i class="ti ti-info-circle text-warning ms-1" title="{{ __('Restart rate is high', 'clearingcache') }}"></i>
+            {% endif %}
+          </div>
+
+          <form method="post" action="{{ config_url }}" autocomplete="off" class="m-0">
+            <input type="hidden" name="_glpi_csrf_token" value="{{ csrf_token }}">
+            <button type="submit" name="reset_opcache" value="1" class="btn btn-outline-danger btn-sm">
+              <i class="ti ti-trash"></i> {{ __('Reset OPcache', 'clearingcache') }}
+            </button>
+          </form>
+        </div>
+      {% else %}
+        <p class="mb-0 text-muted">
+          <i class="ti ti-alert-circle text-danger"></i>
+          {{ __('Installing and enabling the "%s" extension may improve GLPI performance', 'clearingcache')|format(opcache.ext) }}
+        </p>
+      {% endif %}
+    </div>
+  </div>
+
   <form
     method="post"
     action="{{ config_url }}"
-    class="mt-3 text-start mx-auto"
+    class="mt-4 text-start mx-auto"
     style="max-width: 32rem;"
     autocomplete="off"
   >
@@ -41,6 +119,7 @@
           value="1"
           id="{{ name }}"
           autocomplete="off"
+          {% if name == 'cache_opcache' and not opcache.enabled %}disabled{% endif %}
         >
         <label class="form-check-label" for="{{ name }}">{{ label }}</label>
       </div>
@@ -55,7 +134,7 @@
 <script>
   (() => {
     const all = document.getElementById('cache_all');
-    const checks = Array.from(document.querySelectorAll('.js-cache-check'));
+    const checks = Array.from(document.querySelectorAll('.js-cache-check')).filter((c) => !c.disabled);
     if (!all || checks.length === 0) {
       return;
     }
@@ -76,4 +155,3 @@
     syncAll();
   })();
 </script>
-

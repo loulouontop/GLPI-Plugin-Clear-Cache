@@ -37,13 +37,31 @@ if (class_exists(Request::class)) {
     $post = array_merge($_POST, Request::createFromGlobals()->request->all());
 }
 
+if (!empty($post['reset_opcache'])) {
+    if (plugin_clearingcache_reset_opcache()) {
+        Session::addMessageAfterRedirect(
+            __('PHP OPcache was reset successfully.', 'clearingcache'),
+            false,
+            INFO
+        );
+    } else {
+        Session::addMessageAfterRedirect(
+            __('PHP OPcache reset failed. The extension may be missing or restricted.', 'clearingcache'),
+            false,
+            ERROR
+        );
+    }
+    Html::redirect($config_url);
+}
+
 if (isset($post['purgecache'])) {
+    $want_opcache = !empty($post['cache_opcache']);
     $want_app = !empty($post['cache_app']);
     $want_core = !empty($post['cache_core']);
     $want_templates = !empty($post['cache_templates']);
     $want_translations = !empty($post['cache_translations']);
 
-    if (!$want_app && !$want_core && !$want_templates && !$want_translations) {
+    if (!$want_opcache && !$want_app && !$want_core && !$want_templates && !$want_translations) {
         Session::addMessageAfterRedirect(
             __('Select at least one cache area to clear.', 'clearingcache'),
             false,
@@ -58,6 +76,9 @@ if (isset($post['purgecache'])) {
         $manager = new CacheManager();
         $cache_root = Kernel::getCacheRootDir();
 
+        if ($want_opcache) {
+            $ok = plugin_clearingcache_reset_opcache() && $ok;
+        }
         if ($want_core) {
             $ok = $manager->getCoreCacheInstance()->clear() && $ok;
         }
@@ -100,6 +121,7 @@ if (class_exists(Kernel::class)) {
 }
 
 $checks = [
+    'cache_opcache'      => __('PHP OPcache', 'clearingcache'),
     'cache_app'          => __('Application', 'clearingcache'),
     'cache_core'         => __('Core', 'clearingcache'),
     'cache_templates'    => __('Templates', 'clearingcache'),
@@ -109,14 +131,132 @@ $checks = [
 TemplateRenderer::getInstance()->display(
     '@clearingcache/config.html.twig',
     [
-        'config_url' => $config_url,
-        'csrf_token' => Session::getNewCSRFToken(),
-        'cache_root' => $cache_root,
-        'checks'     => $checks,
+        'config_url'   => $config_url,
+        'csrf_token'   => Session::getNewCSRFToken(),
+        'cache_root'   => $cache_root,
+        'checks'       => $checks,
+        'opcache'      => plugin_clearingcache_get_opcache_status(),
     ]
 );
 
 Html::footer();
+
+/**
+ * Collect PHP OPcache status for the monitoring panel (same idea as Setup > General > Performance).
+ *
+ * @return array{
+ *   ext: string,
+ *   enabled: bool,
+ *   version: string,
+ *   memory_used_label: string,
+ *   memory_max_label: string,
+ *   memory_rate: int,
+ *   hits: int,
+ *   requests: int,
+ *   hit_rate: int,
+ *   oom_restarts: int
+ * }
+ */
+function plugin_clearingcache_get_opcache_status(): array
+{
+    $ext = 'Zend OPcache';
+    $empty = [
+        'ext'               => $ext,
+        'enabled'           => false,
+        'version'           => '',
+        'memory_used_label' => '',
+        'memory_max_label'  => '',
+        'memory_rate'       => 0,
+        'hits'              => 0,
+        'requests'          => 0,
+        'hit_rate'          => 0,
+        'oom_restarts'      => 0,
+    ];
+
+    if (!extension_loaded($ext) || !function_exists('opcache_get_status')) {
+        return $empty;
+    }
+
+    $empty['version'] = (string) phpversion($ext);
+
+    try {
+        $info = @opcache_get_status(false);
+    } catch (Throwable $e) {
+        $info = false;
+    }
+
+    if (!is_array($info) || (isset($info['opcache_enabled']) && !$info['opcache_enabled'])) {
+        return $empty;
+    }
+
+    $used = (int) ($info['memory_usage']['used_memory'] ?? 0);
+    $free = (int) ($info['memory_usage']['free_memory'] ?? 0);
+    $max = $used + $free;
+    $memory_rate = $max > 0 ? (int) round(100 * $used / $max) : 0;
+
+    $hits = (int) ($info['opcache_statistics']['hits'] ?? 0);
+    $misses = (int) ($info['opcache_statistics']['misses'] ?? 0);
+    $requests = $hits + $misses;
+    $hit_rate = isset($info['opcache_statistics']['opcache_hit_rate'])
+        ? (int) round((float) $info['opcache_statistics']['opcache_hit_rate'])
+        : ($requests > 0 ? (int) round(100 * $hits / $requests) : 0);
+
+    return [
+        'ext'               => $ext,
+        'enabled'           => true,
+        'version'           => $empty['version'],
+        'memory_used_label' => plugin_clearingcache_format_bytes($used),
+        'memory_max_label'  => plugin_clearingcache_format_bytes($max),
+        'memory_rate'       => $memory_rate,
+        'hits'              => $hits,
+        'requests'          => $requests,
+        'hit_rate'          => $hit_rate,
+        'oom_restarts'      => (int) ($info['opcache_statistics']['oom_restarts'] ?? 0),
+    ];
+}
+
+/**
+ * Reset PHP OPcache (same as native Performance "Reset").
+ */
+function plugin_clearingcache_reset_opcache(): bool
+{
+    if (!function_exists('opcache_reset')) {
+        return false;
+    }
+
+    try {
+        return (bool) @opcache_reset();
+    } catch (Throwable $e) {
+        Toolbox::logInFile('php-errors', 'clearingcache opcache: ' . $e->getMessage() . "\n" . $e->getTraceAsString());
+
+        return false;
+    }
+}
+
+/**
+ * Human-readable byte size (MiB-oriented, similar to GLPI Performance).
+ */
+function plugin_clearingcache_format_bytes(int $bytes): string
+{
+    if (class_exists(Toolbox::class) && method_exists(Toolbox::class, 'getSize')) {
+        return Toolbox::getSize($bytes);
+    }
+
+    if ($bytes < 1024) {
+        return $bytes . ' B';
+    }
+
+    $units = ['KiB', 'MiB', 'GiB', 'TiB'];
+    $value = (float) $bytes;
+    foreach ($units as $unit) {
+        $value /= 1024;
+        if ($value < 1024) {
+            return sprintf('%.2f %s', $value, $unit);
+        }
+    }
+
+    return sprintf('%.2f PiB', $value / 1024);
+}
 
 /**
  * Same compiled-Twig cleanup as Glpi\Cache\CacheManager::resetAllCaches() (templates directory only).

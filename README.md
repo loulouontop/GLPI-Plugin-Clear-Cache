@@ -4,7 +4,7 @@
 
 # Clear Cache (GLPI plugin)
 
-A lightweight and practical plugin for [GLPI](https://glpi-project.org/) **11.x** that allows administrators and developers to clear multiple cache layers (Symfony app cache, core cache, Twig template cache, and translations cache) directly from the web interface - no CLI required.
+A lightweight and practical plugin for [GLPI](https://glpi-project.org/) **11.x** that allows administrators and developers to clear multiple cache layers (PHP OPcache, Symfony app cache, core cache, Twig template cache, and translations cache) directly from the web interface - no CLI required. It also shows PHP OPcache status (memory, hits, restarts), similar to **Setup → General → Performance**.
 
 ## Why this plugin?
 
@@ -51,6 +51,7 @@ Select one or more areas, then **Clear selected caches**:
 
 | Option        | What it does |
 |---------------|----------------|
+| PHP OPcache   | Resets Zend OPcache (same as native Performance reset). Status is shown above the form. |
 | Application   | Runs Symfony `cache:clear` (same idea as GLPI’s application cache refresh). |
 | Core          | Clears the core cache pool via GLPI’s `CacheManager`. |
 | Templates     | Removes compiled Twig files under the cache `templates/` directory. |
