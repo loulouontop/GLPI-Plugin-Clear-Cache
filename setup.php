@@ -13,7 +13,7 @@ declare(strict_types=1);
  * -------------------------------------------------------------------------
  */
 
-define('PLUGIN_CLEARINGCACHE_VERSION', '1.1.0');
+define('PLUGIN_CLEARINGCACHE_VERSION', '1.1');
 define('PLUGIN_CLEARINGCACHE_MIN_GLPI', '11.0.0');
 define('PLUGIN_CLEARINGCACHE_MAX_GLPI', '12.0.0');
 
