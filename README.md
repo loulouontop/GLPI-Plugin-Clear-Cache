@@ -2,6 +2,8 @@
 ![PHP](https://img.shields.io/badge/PHP-8.2+-purple)
 ![License](https://img.shields.io/badge/License-GPL--3.0-green)
 
+<a href="https://trendshift.io/repositories/82054?utm_source=repository-badge&amp;utm_medium=badge&amp;utm_campaign=badge-repository-82054" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/repositories/82054" alt="morluto%2Frea | Trendshift" width="250" height="55"/></a>
+
 # Clear Cache (GLPI plugin)
 
 A lightweight and practical plugin for [GLPI](https://glpi-project.org/) **11.x** that allows administrators and developers to clear multiple cache layers (PHP OPcache, Symfony app cache, core cache, Twig template cache, and translations cache) directly from the web interface - no CLI required.
